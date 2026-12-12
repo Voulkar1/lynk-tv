@@ -24,6 +24,8 @@ interface TvWindow {
         };
     };
     webOS?: { platformBack?: () => void };
+    /** LYNK TV Android shell (Fire TV / Android TV). */
+    LynkAndroid?: { exit?: () => void };
     PalmSystem?: { platformBack?: () => void };
 }
 const tvWindow = () => window as unknown as TvWindow;
@@ -58,6 +60,7 @@ export function platformBack() {
     if (platform.tizen?.application)
         platform.tizen.application.getCurrentApplication().exit();
     else if (platform.webOS?.platformBack) platform.webOS.platformBack();
+    else if (platform.LynkAndroid?.exit) platform.LynkAndroid.exit();
     else platform.PalmSystem?.platformBack?.();
 }
 

@@ -119,7 +119,7 @@ jobs:
 
     release:
         name: GitHub Release
-        needs: [mac, tv]
+        needs: [mac, tv, android]
         runs-on: ubuntu-latest
         steps:
             - uses: actions/download-artifact@v4
@@ -133,3 +133,69 @@ jobs:
                   name: LYNK TV (build ${{ github.run_number }})
                   body: "Mac (Apple Silicon = arm64, Intel = x64) and LG webOS TV builds. Unsigned Mac app - the first time, right-click it and choose Open."
                   files: out/*
+
+    android:
+        name: Android TV / Fire TV
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile --ignore-scripts
+            - name: Build the TV web app
+              run: pnpm nx build tv
+              env:
+                  NX_NO_CLOUD: 'true'
+            - name: Bundle it into the Android app
+              run: |
+                  rm -rf apps/android-tv/app/src/main/assets/www
+                  mkdir -p apps/android-tv/app/src/main/assets
+                  cp -r dist/apps/tv apps/android-tv/app/src/main/assets/www
+                  test -f apps/android-tv/app/src/main/assets/www/index.html
+            - uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: '17'
+            - uses: gradle/actions/setup-gradle@v4
+              with:
+                  gradle-version: '8.11.1'
+            # The signing key lives in two repository secrets
+            # (LYNK_KEYSTORE_BASE64, LYNK_KEYSTORE_PASSWORD). Without them the
+            # build uses a throw-away test key: fine for testing, but a later
+            # build with the real key will not install over it.
+            - name: Prepare the signing key
+              env:
+                  KEYSTORE_BASE64: ${{ secrets.LYNK_KEYSTORE_BASE64 }}
+                  KEYSTORE_PASSWORD: ${{ secrets.LYNK_KEYSTORE_PASSWORD }}
+              run: |
+                  set -euo pipefail
+                  KS="${RUNNER_TEMP}/lynk-release.jks"
+                  if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ]; then
+                      echo "${KEYSTORE_BASE64}" | base64 -d > "$KS"
+                      PW="${KEYSTORE_PASSWORD}"
+                  else
+                      echo "::warning::No signing secrets set: using a temporary test key."
+                      PW="$(openssl rand -hex 16)"
+                      keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias lynktv \
+                          -keyalg RSA -keysize 3072 -validity 10000 \
+                          -storepass "$PW" -keypass "$PW" -dname "CN=LYNK TV test"
+                  fi
+                  echo "::add-mask::$PW"
+                  echo "LYNK_KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
+                  echo "LYNK_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+            - name: Build the signed APK
+              working-directory: apps/android-tv
+              env:
+                  LYNK_VERSION_CODE: ${{ github.run_number }}
+                  LYNK_VERSION_NAME: 0.1.${{ github.run_number }}
+              run: |
+                  gradle --no-daemon assembleRelease
+                  cp app/build/outputs/apk/release/app-release.apk "${GITHUB_WORKSPACE}/lynk-tv.apk"
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: lynk-tv-android
+                  path: lynk-tv.apk
+                  if-no-files-found: error

@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+def env = System.getenv()
+
+android {
+    namespace 'com.lynkts.lynktv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.lynkts.lynktv'
+        minSdk 25          // Fire OS 6+ / Android TV 7.1+
+        targetSdk 35
+        versionCode Integer.parseInt(env.LYNK_VERSION_CODE ?: '1')
+        versionName env.LYNK_VERSION_NAME ?: '0.1.0'
+    }
+
+    signingConfigs {
+        release {
+            // Same key for every build, so new versions install over old ones.
+            storeFile file(env.LYNK_KEYSTORE_PATH ?: 'lynk-release.jks')
+            storePassword env.LYNK_KEYSTORE_PASSWORD
+            keyAlias env.LYNK_KEY_ALIAS ?: 'lynktv'
+            keyPassword env.LYNK_KEYSTORE_PASSWORD
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    def media3 = '1.5.1'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-ui:$media3"
+    implementation "androidx.media3:media3-datasource:$media3"
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}

@@ -1,4 +1,12 @@
-import { Media, Playback, Progress } from '@iptvnator/tv/util';
+import { Media, Playback, Progress, mediaTitle } from '@iptvnator/tv/util';
+
+/** LYNK TV Android (Fire TV): the native ExoPlayer, injected by the app shell. */
+interface LynkAndroidBridge {
+    play(url: string, title: string, startMs: number): void;
+}
+type NativeDone = (positionMs: number, durationMs: number, ended: boolean) => void;
+const androidBridge = () =>
+    (window as unknown as { LynkAndroid?: LynkAndroidBridge }).LynkAndroid;
 /** Owns the only native video element. History begins at `playing`, never at intent. */
 export class NativePlayer {
     item?: Media;
@@ -107,6 +115,11 @@ export class NativePlayer {
         this.completed = false;
         this.revision = revision;
         this.lastPlayback = { sourceId: item.sourceId, url: playback.url };
+        const android = androidBridge();
+        if (android) {
+            this.playOnAndroid(android, item, playback, resume, generation);
+            return;
+        }
         if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
             this.startRestore(resume);
         this.confirmed = false;
@@ -122,6 +135,49 @@ export class NativePlayer {
                     `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`
                 );
         }
+        this.changed();
+    }
+    /**
+     * Android: hand the stream to the native player (HLS, MPEG-TS and every
+     * codec the device decodes). When it closes, save progress and leave the
+     * web player view with a Back key press.
+     */
+    private playOnAndroid(
+        android: LynkAndroidBridge,
+        item: Media,
+        playback: Playback,
+        resume: number,
+        generation: number
+    ) {
+        const startMs =
+            item.kind !== 'live' && Number.isFinite(resume) && resume > 0
+                ? Math.floor(resume * 1000)
+                : 0;
+        const done: NativeDone = (positionMs, durationMs, ended) => {
+            if (this.generation !== generation || this.item !== item) return;
+            const progress: Progress = {
+                item,
+                seconds: Math.max(0, positionMs / 1000),
+                duration: durationMs > 0 ? durationMs / 1000 : 0,
+                updated: Date.now(),
+                revision: this.revision,
+                ...(ended && item.kind !== 'live' ? { watched: true } : {}),
+            };
+            this.save(progress).catch(() => undefined);
+            this.item = undefined;
+            this.changed();
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'Escape',
+                    keyCode: 27,
+                    bubbles: true,
+                })
+            );
+        };
+        (window as unknown as { __lynkNativeDone?: NativeDone }).__lynkNativeDone =
+            done;
+        this.onPlaying(item);
+        android.play(playback.url, mediaTitle(item), startMs);
         this.changed();
     }
     private setSource(url: string) {

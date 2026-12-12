@@ -1,0 +1,142 @@
+package com.lynkts.lynktv;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.WindowManager;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.PlayerView;
+
+/** Full-screen native player (Media3 / ExoPlayer): HLS, MPEG-TS, MP4, MKV. */
+public class PlayerActivity extends AppCompatActivity {
+    static final String EXTRA_TITLE = "title";
+    static final String EXTRA_START = "startMs";
+    static final String EXTRA_POSITION = "positionMs";
+    static final String EXTRA_DURATION = "durationMs";
+    static final String EXTRA_ENDED = "ended";
+
+    private ExoPlayer player;
+    private PlayerView view;
+    private boolean ended;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setUserAgent("LYNK TV (Android) ExoPlayer")
+                .setConnectTimeoutMs(15000)
+                .setReadTimeoutMs(20000);
+
+        player = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+                .build();
+
+        view = new PlayerView(this);
+        view.setKeepContentOnPlayerReset(true);
+        view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+        view.setControllerShowTimeoutMs(3500);
+        view.setPlayer(player);
+        setContentView(view);
+        view.requestFocus();
+
+        Uri uri = getIntent().getData();
+        String title = getIntent().getStringExtra(EXTRA_TITLE);
+        long start = getIntent().getLongExtra(EXTRA_START, 0);
+        MediaItem item = new MediaItem.Builder()
+                .setUri(uri)
+                .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build())
+                .build();
+
+        player.addListener(new Player.Listener() {
+            @Override
+            public void onPlaybackStateChanged(int playbackState) {
+                if (playbackState == Player.STATE_ENDED) {
+                    ended = true;
+                    close();
+                }
+            }
+
+            @Override
+            public void onPlayerError(@NonNull PlaybackException error) {
+                Toast.makeText(PlayerActivity.this,
+                        "No se pudo reproducir este canal (" + error.getErrorCodeName() + ")",
+                        Toast.LENGTH_LONG).show();
+                close();
+            }
+        });
+
+        if (start > 0) player.setMediaItem(item, start);
+        else player.setMediaItem(item);
+        player.setPlayWhenReady(true);
+        player.prepare();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_BACK:
+                    if (view.isControllerFullyVisible()) view.hideController();
+                    else close();
+                    return true;
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                    player.setPlayWhenReady(!player.getPlayWhenReady());
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_DPAD_UP:
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (!view.isControllerFullyVisible()) {
+                        view.showController();
+                        return true;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        } else if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void close() {
+        if (isFinishing()) return;
+        Intent result = new Intent();
+        long duration = player.getDuration();
+        result.putExtra(EXTRA_POSITION, player.getCurrentPosition());
+        result.putExtra(EXTRA_DURATION, duration == C.TIME_UNSET ? 0 : duration);
+        result.putExtra(EXTRA_ENDED, ended);
+        setResult(RESULT_OK, result);
+        finish();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!isFinishing()) player.setPlayWhenReady(false);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        player.release();
+    }
+}
