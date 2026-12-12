@@ -15,6 +15,7 @@ jobs:
     mac:
         name: Mac (${{ matrix.arch }})
         runs-on: ${{ matrix.runner }}
+        timeout-minutes: 120
         strategy:
             fail-fast: false
             matrix:
@@ -38,12 +39,42 @@ jobs:
                   const fs=require('fs');const c=JSON.parse(fs.readFileSync('electron-builder.json','utf8'));
                   for (const t of c.mac.target) t.arch=['${{ matrix.arch }}'];
                   fs.writeFileSync('electron-builder.json', JSON.stringify(c,null,4));"
-            - name: Make the app (unsigned)
+            # Built-in MPV player: an LGPL libmpv + FFmpeg runtime built from
+            # pinned sources (slow the first time, then cached).
+            - name: Restore built-in player runtime
+              id: mpv-cache
+              uses: actions/cache@v4
+              with:
+                  path: |
+                      vendor/embedded-mpv/darwin-${{ matrix.arch }}/include
+                      vendor/embedded-mpv/darwin-${{ matrix.arch }}/lib
+                      vendor/embedded-mpv/darwin-${{ matrix.arch }}/runtime-manifest.json
+                  key: lynk-mpv-runtime-v1-darwin-${{ matrix.arch }}-${{ hashFiles('tools/embedded-mpv/build-macos-runtime.mjs', 'tools/embedded-mpv/download-pinned-source.mjs', 'tools/embedded-mpv/macos-source-patches.mjs', 'tools/embedded-mpv/patches/**', 'tools/embedded-mpv/stage-runtime.mjs', 'tools/embedded-mpv/stage-macos-runtime.mjs') }}
+            - name: Build built-in player runtime
+              if: steps.mpv-cache.outputs.cache-hit != 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz
+                  PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/${{ matrix.arch }}/prefix"
+                  pnpm embedded-mpv:build-runtime -- "${{ matrix.arch }}" "${PREFIX}"
+                  env -u GH_TOKEN pnpm embedded-mpv:stage-runtime -- darwin "${{ matrix.arch }}" "${PREFIX}"
+            - name: Make the app (ad-hoc signed)
               env:
                   CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-                  IPTVNATOR_REQUIRE_EMBEDDED_MPV: '0'
+                  IPTVNATOR_EMBEDDED_MPV_PLATFORM: darwin
+                  IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ matrix.arch }}
+                  IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'
                   NX_NO_CLOUD: 'true'
               run: pnpm run make:app -- --publishPolicy=never
+            - name: Check the built-in player is inside the app
+              run: |
+                  set -euo pipefail
+                  APP=$(find dist/executables -maxdepth 2 -name "*.app" | head -1)
+                  find "$APP" -name "embedded_mpv.node" | grep -q . || { echo "::error::embedded_mpv.node missing"; exit 1; }
+                  find "$APP" -name "libmpv*.dylib" | grep -q . || { echo "::error::libmpv missing"; exit 1; }
+                  find "$APP" -name "embedded_mpv.node" -o -name "libmpv*.dylib"
             - name: Check the app signature (ad-hoc)
               run: |
                   APP=$(find dist/executables -maxdepth 2 -name "*.app" | head -1)

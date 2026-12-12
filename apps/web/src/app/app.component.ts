@@ -39,6 +39,7 @@ import {
     Settings,
     STORE_KEY,
     Theme,
+    VideoPlayer,
     createDevLogger,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
@@ -204,8 +205,35 @@ export class AppComponent implements OnInit {
                     }
                 } else {
                     this.detectDarkMode();
+                    void this.preferBuiltInMpvOnFirstRun();
                 }
             });
+    }
+
+    /**
+     * LYNK TV: on a fresh desktop install, start with the built-in MPV player
+     * (plays HEVC, AC3 and other formats the web players cannot), when this
+     * build ships it. Saved choices are never touched.
+     */
+    private async preferBuiltInMpvOnFirstRun(attempt = 0): Promise<void> {
+        const electron =
+            typeof window === 'undefined' ? undefined : window.electron;
+        if (!electron?.getEmbeddedMpvSupport) return;
+        try {
+            const support = await electron.getEmbeddedMpvSupport();
+            if (support.supported) {
+                await this.settingsStore.updateSettings({
+                    player: VideoPlayer.EmbeddedMpv,
+                });
+            } else if (support.inconclusive && attempt < 3) {
+                setTimeout(
+                    () => void this.preferBuiltInMpvOnFirstRun(attempt + 1),
+                    3000
+                );
+            }
+        } catch {
+            // Keep the default web player.
+        }
     }
 
     /**
