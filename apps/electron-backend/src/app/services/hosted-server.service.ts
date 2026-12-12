@@ -30,6 +30,7 @@ import {
     setHostedServerSession,
 } from './hosted-server-session';
 const PORT = HOSTED_SERVER_PORT;
+const LYNK_TV_APP_ORIGINS = 'file://com.lynkts.lynktv-webos';
 const dataDir = () => join(getIptvnatorDataRoot(), 'hosted-server');
 
 function accessCode(): string {
@@ -122,6 +123,13 @@ async function start(lanAddress: string): Promise<void> {
                 IPTVNATOR_HOSTED_ASSETS: assets,
                 IPTVNATOR_HOSTED_LAN: lanHost,
                 PORT: String(PORT),
+                // LYNK TV: let the LG TV app use this server over the LAN.
+                IPTVNATOR_HOSTED_EXTRA_ORIGINS: LYNK_TV_APP_ORIGINS,
+                CLIENT_URL: [
+                    `http://127.0.0.1:${PORT}`,
+                    ...(lanHost ? [`http://${lanHost}:${PORT}`] : []),
+                    LYNK_TV_APP_ORIGINS,
+                ].join(','),
             },
             stdio: 'ignore',
             serviceName: 'LYNK TV Server',

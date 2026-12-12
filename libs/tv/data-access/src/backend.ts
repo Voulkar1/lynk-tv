@@ -143,6 +143,7 @@ export function discoveryCandidates(network?: Network) {
         'http://iptvnator.local:3335',
         'http://iptvnator.local:4333/api',
     ];
+    // LYNK TV: the desktop app's built-in server listens on 4334.
     const ip = network?.ipAddress?.split('.').map(Number);
     const mask = network?.netmask?.split('.').map(Number);
     if (
@@ -171,7 +172,8 @@ export function discoveryCandidates(network?: Network) {
         candidates.push(
             `http://${address}:3333`,
             `http://${address}:3335`,
-            `http://${address}:4333/api`
+            `http://${address}:4333/api`,
+            `http://${address}:4334/api`
         );
     }
     return candidates;

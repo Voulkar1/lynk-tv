@@ -9,6 +9,12 @@ export function listenHosted(
     port: number
 ): Promise<Server> {
     const lan = host !== '127.0.0.1';
+    // LYNK TV: packaged TV apps (e.g. file://com.lynkts.lynktv-webos) may call
+    // this server from the same network; requests still need the access code.
+    const extraOrigins = (process.env['IPTVNATOR_HOSTED_EXTRA_ORIGINS'] ?? '')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean);
     const peers = new BlockList();
     if (lan) {
         const address = Object.values(networkInterfaces())
@@ -39,7 +45,8 @@ export function listenHosted(
                     !peers.check(request.socket.remoteAddress, 'ipv4'))) ||
             request.headers.host !== authority ||
             (request.headers.origin &&
-                request.headers.origin !== `http://${authority}`)
+                request.headers.origin !== `http://${authority}` &&
+                !extraOrigins.includes(request.headers.origin))
         ) {
             response.writeHead(403).end();
             return;
