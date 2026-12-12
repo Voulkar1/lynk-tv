@@ -11,7 +11,8 @@ export function useBackend(
     ready: boolean,
     update: (change: (data: UserData) => UserData) => Promise<void>
 ) {
-    const [url, setUrl] = useState('');
+    // LYNK TV: the always-on LYNK server, until another one is saved.
+    const [url, setUrl] = useState('https://lynk-tv-api.netlify.app/api');
     const [token, setToken] = useState('');
     const [status, setStatus] = useState('Not connected');
     const [connected, setConnected] = useState(false);

@@ -3,14 +3,25 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
-const out = 'dist/netlify';
+// --api-only: just the /api function (the always-on server for the TV app),
+// written to dist/netlify-api. Otherwise the web app plus the function.
+const apiOnly = process.argv.includes('--api-only');
+const out = apiOnly ? 'dist/netlify-api' : 'dist/netlify';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(`${out}/functions`, { recursive: true });
-cpSync('dist/apps/web', `${out}/public`, { recursive: true });
-writeFileSync(
-    `${out}/public/assets/app-config.js`,
-    "window.__IPTVNATOR_CONFIG__ = Object.assign({}, window.__IPTVNATOR_CONFIG__, { BACKEND_URL: '/api' });\n"
-);
+if (apiOnly) {
+    mkdirSync(`${out}/public`, { recursive: true });
+    writeFileSync(
+        `${out}/public/index.html`,
+        '<!doctype html><meta charset="utf-8"><title>LYNK TV server</title><p>LYNK TV server · lynkts.com</p>\n'
+    );
+} else {
+    cpSync('dist/apps/web', `${out}/public`, { recursive: true });
+    writeFileSync(
+        `${out}/public/assets/app-config.js`,
+        "window.__IPTVNATOR_CONFIG__ = Object.assign({}, window.__IPTVNATOR_CONFIG__, { BACKEND_URL: '/api' });\n"
+    );
+}
 
 await build({
     entryPoints: ['apps/web-backend/src/netlify.ts'],
@@ -51,11 +62,11 @@ writeFileSync(
 [functions]
   node_bundler = "none"
 
-[[redirects]]
+${apiOnly ? '' : `[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
-
+`}
 [[headers]]
   for = "/assets/app-config.js"
   [headers.values]

@@ -73,6 +73,9 @@ class SealedProviderTargets extends ProviderTargetRegistry {
 
 const backend = createWebBackendApp({
     storage: null,
+    // Set on the public API site used by the TV app; every route except the
+    // discovery endpoints then needs this token (the TV's "access token").
+    accessToken: process.env['LYNK_ACCESS_TOKEN'] || null,
     runtimeBackendUrl: '/api',
     providerTargets: new SealedProviderTargets(),
 });

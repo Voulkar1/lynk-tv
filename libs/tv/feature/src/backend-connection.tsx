@@ -36,7 +36,7 @@ export function BackendConnection({
                     required
                     value={b.url}
                     onInput={(event) => b.editUrl(event.currentTarget.value)}
-                    placeholder="http://your-server:3333"
+                    placeholder="https://lynk-tv-api.netlify.app/api"
                 />
             </label>
             <details>
