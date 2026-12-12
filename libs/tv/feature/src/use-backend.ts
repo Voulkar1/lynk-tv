@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 
-/** LYNK TV's always-on server. */
+/**
+ * LYNK TV's always-on server. Its access code ships inside the TV apps (at
+ * the owner's request): it keeps casual traffic off the server.
+ */
 const LYNK_SERVER_URL = 'https://lynk-tv-api.netlify.app/api';
+const LYNK_SERVER_TOKEN = 'LYNK-C299DC85';
 import {
     BackendInfo,
     backendUrl,
@@ -16,7 +20,7 @@ export function useBackend(
 ) {
     // LYNK TV: the always-on LYNK server, until another one is saved.
     const [url, setUrl] = useState(LYNK_SERVER_URL);
-    const [token, setToken] = useState('');
+    const [token, setToken] = useState(LYNK_SERVER_TOKEN);
     const [status, setStatus] = useState('Not connected');
     const [connected, setConnected] = useState(false);
     const [searching, setSearching] = useState(false);
@@ -114,9 +118,8 @@ export function useBackend(
             setToken(data.backendToken);
             void connect(data.backend, data.backendToken, false);
         }
-        // LYNK TV: nothing saved yet, so try the LYNK server (it asks for
-        // its access code once).
-        else void connect(LYNK_SERVER_URL, '', false);
+        // LYNK TV: nothing saved yet, so connect to the LYNK server.
+        else void connect(LYNK_SERVER_URL, LYNK_SERVER_TOKEN);
     }, [ready]);
     useEffect(() => () => lane.current.cancel(), []);
     useEffect(() => {
