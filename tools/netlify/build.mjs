@@ -1,7 +1,14 @@
 // LYNK TV: builds the Netlify site into dist/netlify (PWA + /api function).
 // Run after `pnpm nx build web --configuration=pwa`.
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    cpSync,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 
 // --api-only: just the /api function (the always-on server for the TV app),
 // written to dist/netlify-api. Otherwise the web app plus the function.
@@ -39,6 +46,28 @@ await build({
     tsconfig: 'apps/web-backend/tsconfig.app.json',
     // Server storage is off on Netlify; keep the native module out of the bundle.
     plugins: [
+        {
+            // The phone setup page, served by the function itself.
+            name: 'lynk-tv-setup',
+            setup(b) {
+                b.onResolve({ filter: /^virtual:lynk-tv-setup$/ }, () => ({
+                    path: 'tv-setup',
+                    namespace: 'lynk',
+                }));
+                b.onLoad({ filter: /.*/, namespace: 'lynk' }, () => {
+                    const dir = 'dist/apps/tv-setup';
+                    const read = (f) => readFileSync(`${dir}/${f}`, 'utf8');
+                    return {
+                        contents: `export default ${JSON.stringify({
+                            html: read('index.html'),
+                            css: read('setup.css'),
+                            js: read('setup.js'),
+                        })};`,
+                        loader: 'js',
+                    };
+                });
+            },
+        },
         {
             name: 'stub-native',
             setup(b) {

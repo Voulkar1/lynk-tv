@@ -24,6 +24,9 @@ import express, {
 } from 'express';
 import { ProviderTargetRegistry } from './app/provider-target-registry';
 import { createWebBackendApp } from './app/web-backend-app';
+import { BlobPairingStore } from './netlify-pairing-store';
+// The phone setup page (apps/tv-setup), inlined by tools/netlify/build.mjs.
+import setupAssets from 'virtual:lynk-tv-setup';
 
 const TTL_MS = 30 * 60_000;
 
@@ -76,6 +79,7 @@ const backend = createWebBackendApp({
     // Set on the public API site used by the TV app; every route except the
     // discovery endpoints then needs this token (the TV's "access token").
     accessToken: process.env['LYNK_ACCESS_TOKEN'] || null,
+    pairingStore: new BlobPairingStore(),
     runtimeBackendUrl: '/api',
     providerTargets: new SealedProviderTargets(),
 });
@@ -137,7 +141,24 @@ const strip = (
 
 const app = express();
 app.disable('x-powered-by');
-app.use(strip, gzipJson, backend);
+app.use(strip, gzipJson);
+const setupHeaders = {
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy':
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+};
+app.get('/tv/setup', (_req, res) =>
+    res.set(setupHeaders).type('html').send(setupAssets.html)
+);
+app.get('/tv/setup.css', (_req, res) =>
+    res.set(setupHeaders).type('css').send(setupAssets.css)
+);
+app.get('/tv/setup.js', (_req, res) =>
+    res.set(setupHeaders).type('js').send(setupAssets.js)
+);
+app.use(backend);
 
 const lambda = serverless(app as never, {
     binary: (headers: Record<string, unknown>) =>

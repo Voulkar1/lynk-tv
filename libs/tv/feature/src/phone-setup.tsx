@@ -17,15 +17,66 @@ import {
 } from '@iptvnator/tv/util';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
+/** LYNK TV: QR code with the LYNK link mark in the middle (error level H). */
+async function lynkQr(url: string) {
+    const plain = await QRCode.toDataURL(url, {
+        width: 360,
+        margin: 4,
+        errorCorrectionLevel: 'H',
+    });
+    try {
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = reject;
+            image.src = plain;
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 360;
+        const ctx = canvas.getContext('2d');
+        if (!ctx || typeof Path2D === 'undefined') return plain;
+        ctx.drawImage(image, 0, 0, 360, 360);
+        const box = 84;
+        const x = (360 - box) / 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 6, x - 6, box + 12, box + 12);
+        ctx.fillStyle = '#161616';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, x, box, box, 18);
+        else ctx.rect(x, x, box, box);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(180, 180);
+        ctx.scale(1.25, 1.25);
+        ctx.translate(-24, -24);
+        ctx.strokeStyle = '#C9A04A';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const d of [
+            'M19 29l10-10',
+            'M22 13.5l4-4a8.5 8.5 0 0 1 12 12l-4 4',
+            'M26 34.5l-4 4a8.5 8.5 0 0 1-12-12l4-4',
+        ])
+            ctx.stroke(new Path2D(d));
+        ctx.restore();
+        return canvas.toDataURL('image/png');
+    } catch {
+        return plain;
+    }
+}
 export function PhoneSetup({
     tv,
     purpose = 'source',
     compact = false,
+    auto = false,
     onSettingsApplied,
 }: {
     tv: TvModel;
     purpose?: SetupPurpose;
     compact?: boolean;
+    /** LYNK TV: show the QR straight away and renew it when it expires. */
+    auto?: boolean;
     onSettingsApplied?: () => void;
 }) {
     const settings = purpose === 'settings';
@@ -77,18 +128,12 @@ export function PhoneSetup({
             if (abort.signal.aborted) return;
             owner.current = { session: next, backend: tv.data.backend };
             const url = `${tv.data.backend}/tv/setup#${next.id}.${next.phoneToken}`;
-            setQr(
-                await QRCode.toDataURL(url, {
-                    width: 360,
-                    margin: 4,
-                    errorCorrectionLevel: 'M',
-                })
-            );
+            setQr(await lynkQr(url));
             if (abort.signal.aborted) return;
             setState(undefined);
             setSession(next);
             setRemaining(Math.ceil((next.expiresAt - Date.now()) / 1000));
-            restoreFocus('phone-cancel');
+            if (!auto) restoreFocus('phone-cancel');
         } catch {
             if (!abort.signal.aborted)
                 setError(
@@ -110,6 +155,13 @@ export function PhoneSetup({
             );
             setRemaining(seconds);
             if (!seconds) {
+                if (auto) {
+                    owner.current = undefined;
+                    setSession(undefined);
+                    setQr('');
+                    setState(undefined);
+                    return;
+                }
                 setError(
                     'This QR code expired. Close it and create a new one.'
                 );
@@ -144,6 +196,10 @@ export function PhoneSetup({
             clearTimeout(timer);
         };
     }, [session]);
+    useEffect(() => {
+        if (auto && tv.backend.connected && !session && !busy && !error)
+            void start();
+    }, [auto, tv.backend.connected, session, busy, error]);
     async function finish(outcome: 'saved' | 'rejected' | 'cancelled') {
         if (!session || !owner.current) return;
         const abort = new AbortController();
@@ -202,7 +258,7 @@ export function PhoneSetup({
             setState(undefined);
             if (outcome === 'saved')
                 tv.navigate(settings ? 'settings' : 'home');
-            else restoreFocus('phone-start');
+            else if (!auto) restoreFocus('phone-start');
         } catch {
             if (!abort.signal.aborted)
                 setError(
@@ -228,10 +284,12 @@ export function PhoneSetup({
                 <p class="muted">
                     {settings
                         ? 'Paste your TMDB key and adjust TV settings, then confirm here.'
-                        : 'Scan, paste your source details, then confirm here.'}
+                        : 'Scan the code with your phone camera, fill in your Xtream details, then confirm here.'}
                 </p>
             </div>
-            {!session ? (
+            {!session && auto && !error ? (
+                <p class="muted">Preparing QR…</p>
+            ) : !session ? (
                 <button
                     type="button"
                     class="primary"
@@ -261,6 +319,7 @@ export function PhoneSetup({
                     )}
                     <button
                         type="button"
+                        hidden={auto && !(state?.source || state?.settings)}
                         data-focus="phone-cancel"
                         disabled={busy}
                         onClick={() => {

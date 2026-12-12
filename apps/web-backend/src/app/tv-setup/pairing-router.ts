@@ -12,10 +12,11 @@ import { existsSync } from 'node:fs';
 export function mountTvSetup(
     app: Express,
     cors: RequestHandler,
-    accessToken: string | null
+    accessToken: string | null,
+    external?: PairingStoreLike
 ) {
     const router = express.Router();
-    const store = new PairingStore();
+    const store: PairingStoreLike = external ?? new PairingStore();
     const bundled = resolve(__dirname, 'tv-setup');
     const assets = existsSync(resolve(bundled, 'index.html'))
         ? bundled
@@ -70,11 +71,11 @@ export function mountTvSetup(
         cors,
         guard,
         express.json({ limit: '16kb' }),
-        (_req, res) =>
+        async (_req, res) =>
             res
                 .status(201)
                 .json(
-                    store.create(
+                    await store.create(
                         _req.ip ?? 'unknown',
                         _req.body?.purpose ?? 'source',
                         _req.body?.defaults
@@ -83,36 +84,36 @@ export function mountTvSetup(
     );
     router.use('/pairing', express.json({ limit: '16kb' }));
     router.options('/pairing/:id/tv', cors);
-    router.get('/pairing/:id/tv', cors, (req, res) =>
+    router.get('/pairing/:id/tv', cors, async (req, res) =>
         res.json(
-            store.read(
+            await store.read(
                 String(req.params.id),
                 req.get('X-TV-Pairing') ?? '',
                 'tv'
             )
         )
     );
-    router.post('/pairing/:id/tv', cors, (req, res) =>
+    router.post('/pairing/:id/tv', cors, async (req, res) =>
         res.json(
-            store.finish(
+            await store.finish(
                 String(req.params.id),
                 req.get('X-TV-Pairing') ?? '',
                 req.body?.outcome
             )
         )
     );
-    router.get('/pairing/:id/phone', (req, res) =>
+    router.get('/pairing/:id/phone', async (req, res) =>
         res.json(
-            store.read(
+            await store.read(
                 String(req.params.id),
                 req.get('X-TV-Pairing') ?? '',
                 'phone'
             )
         )
     );
-    router.post('/pairing/:id/phone', (req, res) =>
+    router.post('/pairing/:id/phone', async (req, res) =>
         res.json(
-            store.submit(
+            await store.submit(
                 String(req.params.id),
                 req.get('X-TV-Pairing') ?? '',
                 req.body
@@ -132,3 +133,10 @@ export function mountTvSetup(
     app.use('/tv', router);
     return store;
 }
+
+/** PairingStore's API; a serverless host can keep sessions in shared storage. */
+export type PairingStoreLike = {
+    [K in 'create' | 'read' | 'submit' | 'finish']: (
+        ...args: Parameters<PairingStore[K]>
+    ) => ReturnType<PairingStore[K]> | Promise<ReturnType<PairingStore[K]>>;
+};

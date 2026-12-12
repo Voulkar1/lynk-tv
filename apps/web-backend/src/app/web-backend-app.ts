@@ -1,4 +1,4 @@
-import { mountTvSetup } from './tv-setup/pairing-router';
+import { mountTvSetup, PairingStoreLike } from './tv-setup/pairing-router';
 import cors from 'cors';
 import express, { Express, Request, Response } from 'express';
 import { ProviderTargetRegistry } from './provider-target-registry';
@@ -80,6 +80,8 @@ export interface WebBackendAppOptions {
     readonly runtimeBackendUrl?: string;
     /** Optional bearer token for every non-public route. */
     readonly accessToken?: string | null;
+    /** Shared pairing sessions for hosts without one long-running process. */
+    readonly pairingStore?: PairingStoreLike;
     /** Largest accepted playlist document in bytes. */
     readonly maxDocumentBytes?: number;
     readonly maxProviderResponseBytes?: number;
@@ -150,7 +152,12 @@ export function createWebBackendApp(
         );
     });
 
-    mountTvSetup(app, corsMiddleware, options.accessToken ?? null);
+    mountTvSetup(
+        app,
+        corsMiddleware,
+        options.accessToken ?? null,
+        options.pairingStore
+    );
 
     mountServerStorage(app, {
         corsMiddleware,

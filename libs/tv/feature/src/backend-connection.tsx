@@ -11,10 +11,10 @@ export function BackendConnection({
     const b = tv.backend;
     return (
         <section class="backend-connection" aria-label="Backend connection">
-            <h2>Connect your home server</h2>
+            <h2>Connect to the LYNK server</h2>
             <p class="muted">
-                Find LYNK TV on your home network, or enter your server
-                address below.
+                Open “Backend access token”, enter your LYNK access code and
+                choose Check and connect. You only do this once.
             </p>
             <div
                 class={`connection-status ${b.connected ? 'connected' : ''}`}

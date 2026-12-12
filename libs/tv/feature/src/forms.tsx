@@ -6,11 +6,10 @@ import {
     httpUrl,
     removeSourceData,
     Source,
-    Provider,
 } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 export function Sources({ tv }: { tv: TvModel }) {
-    const [type, setType] = useState<Provider>('xtream');
+    const [type, setType] = useState<Source['provider']>('xtream');
     const [editing, setEditing] = useState<Source>();
     const [failure, setFailure] = useState('');
     const [saving, setSaving] = useState(false);
@@ -113,30 +112,26 @@ export function Sources({ tv }: { tv: TvModel }) {
                     </div>
                 ))}
             </div>
-            <PhoneSetup tv={tv} />
-            <div class="filters">
-                {(['xtream', 'stalker', 'm3u'] as Provider[]).map((p) => (
-                    <button
-                        aria-pressed={type === p}
-                        onClick={() => {
-                            setType(p);
-                            setEditing(undefined);
-                        }}
-                    >
-                        {p.toUpperCase()}
-                    </button>
-                ))}
-            </div>
+            {/* LYNK TV: Xtream only, with the phone QR shown straight away. */}
+            {tv.backend.connected ? <PhoneSetup tv={tv} auto /> : null}
             <form
                 class="source-form"
                 onSubmit={submit}
                 key={`${type}:${editing?.id ?? 'new'}`}
             >
-                <h2>{editing ? 'Edit source' : 'Add a source'}</h2>
-                <BackendConnection tv={tv} />
+                <h2>{editing ? 'Edit source' : 'Or type your Xtream details'}</h2>
+                {tv.backend.connected ? (
+                    <input type="hidden" name="backend" value={tv.backend.url} />
+                ) : (
+                    <BackendConnection tv={tv} />
+                )}
                 <label>
                     Name
-                    <input name="name" required defaultValue={editing?.name} />
+                    <input
+                        name="name"
+                        required
+                        defaultValue={editing?.name ?? 'Mi lista'}
+                    />
                 </label>
                 <label>
                     {type === 'm3u' ? 'Playlist URL' : 'Provider URL'}
