@@ -102,7 +102,7 @@ export function NativePlayerView({
                         <span class="eyebrow">
                             {current?.season
                                 ? `SEASON ${current.season} · EPISODE ${current.episode}`
-                                : 'IPTVNATOR TV'}
+                                : 'LYNK TV'}
                         </span>
                         <h1>{current && mediaTitle(current)}</h1>
                         <p class="player-source-name">{sourceName}</p>

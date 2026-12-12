@@ -122,8 +122,7 @@ export function Hero({
             </div>
             {!progress ? (
                 <span class="hero-number">
-                    IPTV<span>NATOR</span>
-                    <small>TV EDITION</small>
+                    LYNK<span>TV</span>
                 </span>
             ) : null}
         </section>
