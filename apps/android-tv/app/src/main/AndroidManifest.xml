@@ -16,6 +16,9 @@
 
         <activity
             android:name=".MainActivity"
+            android:banner="@drawable/banner"
+            android:icon="@mipmap/ic_launcher"
+            android:label="LYNK TV"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="landscape"
