@@ -1,7 +1,7 @@
 // LYNK TV: builds the Netlify site into dist/netlify (PWA + /api function).
 // Run after `pnpm nx build web --configuration=pwa`.
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
 // --api-only: just the /api function (the always-on server for the TV app),
 // written to dist/netlify-api. Otherwise the web app plus the function.
@@ -15,6 +15,9 @@ if (apiOnly) {
         `${out}/public/index.html`,
         '<!doctype html><meta charset="utf-8"><title>LYNK TV server</title><p>LYNK TV server · lynkts.com</p>\n'
     );
+    // Fire TV / Android TV download (Downloader app: <site>/tv).
+    if (existsSync('dist/android/lynk-tv.apk'))
+        cpSync('dist/android/lynk-tv.apk', `${out}/public/lynk-tv.apk`);
 } else {
     cpSync('dist/apps/web', `${out}/public`, { recursive: true });
     writeFileSync(
@@ -62,7 +65,18 @@ writeFileSync(
 [functions]
   node_bundler = "none"
 
-${apiOnly ? '' : `[[redirects]]
+${apiOnly ? `[[redirects]]
+  from = "/tv"
+  to = "/lynk-tv.apk"
+  status = 302
+
+[[headers]]
+  for = "/lynk-tv.apk"
+  [headers.values]
+    Content-Type = "application/vnd.android.package-archive"
+    Content-Disposition = "attachment; filename=lynk-tv.apk"
+    Cache-Control = "no-cache"
+` : `[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
