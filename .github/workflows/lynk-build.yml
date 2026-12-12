@@ -56,7 +56,15 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
-                  env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz
+                  # Intel runners ship a second Python whose links clash with
+                  # Homebrew's; overwrite them and retry once.
+                  for attempt in 1 2; do
+                      if env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz; then break; fi
+                      for py in $(brew list --formula | grep -E '^python@' || true); do
+                          env -u GH_TOKEN brew link --overwrite "$py" || true
+                      done
+                  done
+                  meson --version && ninja --version && nasm -v
                   PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/${{ matrix.arch }}/prefix"
                   pnpm embedded-mpv:build-runtime -- "${{ matrix.arch }}" "${PREFIX}"
                   env -u GH_TOKEN pnpm embedded-mpv:stage-runtime -- darwin "${{ matrix.arch }}" "${PREFIX}"
