@@ -170,12 +170,12 @@ jobs:
               uses: actions/cache@v4
               with:
                   path: apps/android-tv/app/libs/lib-decoder-ffmpeg-release.aar
-                  key: lynk-media3-1.5.1-ffmpeg-6.0-lgpl-v1
+                  key: lynk-media3-1.5.1-ffmpeg-6.0-lgpl-ndk25-v1
             - name: Build FFmpeg audio decoder (LGPL)
               if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
               run: |
                   set -euxo pipefail
-                  NDK_VERSION=26.1.10909125
+                  NDK_VERSION=25.1.8937393  # the NDK Media3 1.5.1's Gradle build expects
                   (yes 2>/dev/null || true) | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" "cmake;3.22.1" > /dev/null || true
                   NDK_PATH="${ANDROID_HOME}/ndk/${NDK_VERSION}"
                   test -d "${NDK_PATH}/toolchains"
@@ -188,9 +188,8 @@ jobs:
                   ./build_ffmpeg.sh "${MODULE}" "${NDK_PATH}" linux-x86_64 21 \
                       ac3 eac3 mp2 mp3 dca truehd mlp aac aac_latm flac opus vorbis alac
                   cd "${RUNNER_TEMP}/media"
-                  echo "ndk.dir=${NDK_PATH}" >> local.properties
                   echo "sdk.dir=${ANDROID_HOME}" >> local.properties
-                  ./gradlew --no-daemon -Pandroid.ndkVersion=${NDK_VERSION} lib-decoder-ffmpeg:assembleRelease
+                  ./gradlew --no-daemon lib-decoder-ffmpeg:assembleRelease
                   AAR=$(find libraries/decoder_ffmpeg -name '*release*.aar' | head -1)
                   test -n "$AAR"
                   unzip -l "$AAR" | grep -q 'libffmpegJNI.so'
