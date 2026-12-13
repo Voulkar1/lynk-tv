@@ -23,6 +23,7 @@ import androidx.media3.ui.PlayerView;
 public class PlayerActivity extends AppCompatActivity {
     static final String EXTRA_TITLE = "title";
     static final String EXTRA_START = "startMs";
+    static final String EXTRA_INFO = "info";
     static final String EXTRA_POSITION = "positionMs";
     static final String EXTRA_DURATION = "durationMs";
     static final String EXTRA_ENDED = "ended";
@@ -30,6 +31,7 @@ public class PlayerActivity extends AppCompatActivity {
     private ExoPlayer player;
     private PlayerView view;
     private boolean ended;
+    private SubtitlePicker subtitles;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -92,6 +94,10 @@ public class PlayerActivity extends AppCompatActivity {
             }
         });
 
+        subtitles = new SubtitlePicker(this, player, getIntent().getStringExtra(EXTRA_INFO));
+        if (subtitles.available())
+            Toast.makeText(this, "☰ Menú: subtítulos en otros idiomas", Toast.LENGTH_LONG).show();
+
         if (start > 0) player.setMediaItem(item, start);
         else player.setMediaItem(item);
         player.setPlayWhenReady(true);
@@ -105,6 +111,10 @@ public class PlayerActivity extends AppCompatActivity {
                 case KeyEvent.KEYCODE_BACK:
                     if (view.isControllerFullyVisible()) view.hideController();
                     else close();
+                    return true;
+                case KeyEvent.KEYCODE_MENU:
+                case KeyEvent.KEYCODE_CAPTIONS:
+                    subtitles.open();
                     return true;
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                     player.setPlayWhenReady(!player.getPlayWhenReady());

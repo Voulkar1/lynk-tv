@@ -72,6 +72,12 @@ export function useBackend(
             setToken(secret);
             setStatus('Connected');
             setConnected(true);
+            // LYNK TV Android: the native player asks this server for subtitles.
+            (
+                window as unknown as {
+                    __lynkBackend?: { url: string; token: string };
+                }
+            ).__lynkBackend = { url: info.url, token: secret };
             setFound([]);
             return true;
         } catch (error) {

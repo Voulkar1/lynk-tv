@@ -25,6 +25,7 @@ import express, {
 import { ProviderTargetRegistry } from './app/provider-target-registry';
 import { createWebBackendApp } from './app/web-backend-app';
 import { BlobPairingStore } from './netlify-pairing-store';
+import { subtitlesRouter } from './netlify-subtitles';
 // The phone setup page (apps/tv-setup), inlined by tools/netlify/build.mjs.
 import setupAssets from 'virtual:lynk-tv-setup';
 
@@ -157,6 +158,10 @@ app.get('/tv/setup.css', (_req, res) =>
 );
 app.get('/tv/setup.js', (_req, res) =>
     res.set(setupHeaders).type('js').send(setupAssets.js)
+);
+app.use(
+    '/subtitles',
+    subtitlesRouter(process.env['LYNK_ACCESS_TOKEN'] || null)
 );
 app.use(backend);
 

@@ -4,6 +4,8 @@ import { Media, Playback, Progress, mediaTitle } from '@iptvnator/tv/util';
 export interface LynkAndroidBridge {
     /** Full-screen native player (Media3). */
     play(url: string, title: string, startMs: number): void;
+    /** Same, with what the player needs to search subtitles (JSON). */
+    playMedia?(url: string, title: string, startMs: number, info: string): void;
     /** Native video laid over the web preview box (CSS px of the page). */
     preview?(
         url: string,
@@ -18,6 +20,7 @@ export interface LynkAndroidBridge {
 type NativeDone = (positionMs: number, durationMs: number, ended: boolean) => void;
 type ShellWindow = {
     LynkAndroid?: LynkAndroidBridge;
+    __lynkBackend?: { url: string; token: string };
     __lynkNativeDone?: NativeDone;
     __lynkPreviewError?: (code: string) => void;
 };
@@ -107,7 +110,39 @@ export class AndroidPlayback {
             this.resume > 0
                 ? Math.floor(this.resume * 1000)
                 : 0;
-        this.android.play(this.playback.url, mediaTitle(this.item), startMs);
+        const title = mediaTitle(this.item);
+        if (this.android.playMedia && this.item.kind !== 'live')
+            this.android.playMedia(
+                this.playback.url,
+                title,
+                startMs,
+                JSON.stringify(this.subtitleInfo())
+            );
+        else this.android.play(this.playback.url, title, startMs);
+    }
+
+    /** Search terms for subtitles: TMDB ids when known, otherwise the title. */
+    private subtitleInfo() {
+        const item = this.item;
+        const tmdbOf = (media?: Media) => {
+            const raw = media?.raw ?? {};
+            const id = Number(
+                media?.metadata?.tmdbId ?? raw['tmdb'] ?? raw['tmdb_id'] ?? 0
+            );
+            return Number.isFinite(id) && id > 0 ? id : 0;
+        };
+        const episode = item.kind === 'episode';
+        return {
+            server: shell().__lynkBackend?.url ?? '',
+            token: shell().__lynkBackend?.token ?? '',
+            type: episode ? 'episode' : 'movie',
+            title: episode ? (item.seriesTitle ?? item.title) : item.title,
+            year: episode ? (item.seriesYear ?? '') : (item.year ?? ''),
+            season: item.season ?? 0,
+            episode: item.episode ?? 0,
+            tmdb: episode ? 0 : tmdbOf(item),
+            parentTmdb: episode ? tmdbOf(item.parentSeries) : 0,
+        };
     }
 
     private nativeClosed(positionMs: number, durationMs: number, ended: boolean) {

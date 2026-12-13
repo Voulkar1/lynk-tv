@@ -146,6 +146,19 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void playMedia(String url, String title, long startMs, String info) {
+            runOnUiThread(() -> {
+                preview.hide();
+                Intent intent = new Intent(MainActivity.this, PlayerActivity.class);
+                intent.setData(Uri.parse(url));
+                intent.putExtra(PlayerActivity.EXTRA_TITLE, title);
+                intent.putExtra(PlayerActivity.EXTRA_START, startMs);
+                intent.putExtra(PlayerActivity.EXTRA_INFO, info);
+                player.launch(intent);
+            });
+        }
+
+        @JavascriptInterface
         public void preview(String url, float x, float y, float width, float height, float pageWidth) {
             runOnUiThread(() -> preview.show(url, x, y, width, height, pageWidth));
         }
