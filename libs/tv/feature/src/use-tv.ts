@@ -185,7 +185,15 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
         cancelPlayback();
         failedResolution.current = undefined;
-        if (!forceRestart && playing?.id === item.id && item.kind === 'live') {
+        // LYNK TV Android: every OK opens the native full-screen player.
+        const androidShell = !!(window as unknown as { LynkAndroid?: object })
+            .LynkAndroid;
+        if (
+            !forceRestart &&
+            !androidShell &&
+            playing?.id === item.id &&
+            item.kind === 'live'
+        ) {
             if (!fullscreen) {
                 playerOrigin.remember(originAtStart);
                 setFullscreen(true);

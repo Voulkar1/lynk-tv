@@ -166,13 +166,16 @@ export class NativePlayer {
             this.save(progress).catch(() => undefined);
             this.item = undefined;
             this.changed();
-            document.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key: 'Escape',
-                    keyCode: 27,
-                    bubbles: true,
-                })
-            );
+            // Leave the web full-screen player view (movies, series); a live
+            // preview stays in the channel list.
+            if (this.video.closest('.native-player.fullscreen'))
+                document.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Escape',
+                        keyCode: 27,
+                        bubbles: true,
+                    })
+                );
         };
         (window as unknown as { __lynkNativeDone?: NativeDone }).__lynkNativeDone =
             done;

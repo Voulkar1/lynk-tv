@@ -45,11 +45,19 @@ export function useBackend(
         setStatus('Not checked');
         setToken(value);
     }
-    async function connect(value = url, secret = token, persist = true) {
+    /** `quiet`: periodic re-check, keeps the screen as it is unless it fails. */
+    async function connect(
+        value = url,
+        secret = token,
+        persist = true,
+        quiet = false
+    ) {
         const job = lane.current.start();
         setSearching(false);
-        setConnected(false);
-        setStatus('Checking backend…');
+        if (!quiet) {
+            setConnected(false);
+            setStatus('Checking backend…');
+        }
         try {
             const info = await checkBackend(value, secret, job.signal);
             if (!lane.current.owns(job)) return false;
@@ -67,6 +75,7 @@ export function useBackend(
             setFound([]);
             return true;
         } catch (error) {
+            if (lane.current.owns(job)) setConnected(false);
             if (lane.current.owns(job))
                 setStatus(
                     error instanceof Error
@@ -132,7 +141,7 @@ export function useBackend(
                 token !== data.backendToken
             )
                 return;
-            void connect(data.backend, data.backendToken, false);
+            void connect(data.backend, data.backendToken, false, true);
         };
         const timer = setInterval(check, 30_000);
         return () => clearInterval(timer);

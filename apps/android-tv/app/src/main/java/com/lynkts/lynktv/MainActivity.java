@@ -73,7 +73,18 @@ public class MainActivity extends AppCompatActivity {
         web.addJavascriptInterface(new Bridge(), "LynkAndroid");
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
-        setContentView(web);
+        // TV-safe area: TVs crop the screen edges (overscan), so keep the
+        // app 5% in from each side, as Android TV's design guidelines ask.
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.setBackgroundColor(0xFF121212);
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        int padX = Math.round(screen.widthPixels * 0.05f);
+        int padY = Math.round(screen.heightPixels * 0.05f);
+        frame.setPadding(padX, padY, padX, padY);
+        frame.addView(web, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(frame);
         web.requestFocus();
 
         if (state == null) web.loadUrl(HOME);
@@ -90,7 +101,9 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == KeyEvent.ACTION_UP) {
+            // Act on the press only: a release can belong to a Back press
+            // made inside the player, which already closed it.
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                 web.evaluateJavascript(
                         "(function(){var t=document.activeElement||document.body;"
                                 + "t.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',keyCode:27,bubbles:true}));"
