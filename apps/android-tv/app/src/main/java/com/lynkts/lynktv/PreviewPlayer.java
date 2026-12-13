@@ -50,6 +50,10 @@ final class PreviewPlayer {
                     .setReadTimeoutMs(20000);
             player = new ExoPlayer.Builder(context)
                     .setMediaSourceFactory(new DefaultMediaSourceFactory(context).setDataSourceFactory(http))
+                    .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
+                            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+                            .build(), true)
                     .build();
             player.addListener(new Player.Listener() {
                 @Override

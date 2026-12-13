@@ -37,6 +37,8 @@ public class PlayerActivity extends AppCompatActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Volume buttons adjust media volume (not a fixed system stream).
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
@@ -46,6 +48,10 @@ public class PlayerActivity extends AppCompatActivity {
 
         player = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+                .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                        .build(), true)
                 .build();
 
         view = new PlayerView(this);
