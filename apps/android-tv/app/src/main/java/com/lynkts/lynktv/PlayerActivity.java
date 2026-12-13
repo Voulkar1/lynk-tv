@@ -50,9 +50,21 @@ public class PlayerActivity extends AppCompatActivity {
         view.setKeepContentOnPlayerReset(true);
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
         view.setControllerShowTimeoutMs(3500);
+        // Subtitles and audio tracks the stream carries (CC button).
+        view.setShowSubtitleButton(true);
         view.setPlayer(player);
         setContentView(view);
         view.requestFocus();
+        // Video fills the screen; the controls stay inside the TV-safe area
+        // (TVs crop the outer edges).
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        android.view.View controls = view.findViewById(androidx.media3.ui.R.id.exo_controller);
+        if (controls != null)
+            controls.setPadding(
+                    Math.round(screen.widthPixels * 0.05f),
+                    Math.round(screen.heightPixels * 0.05f),
+                    Math.round(screen.widthPixels * 0.05f),
+                    Math.round(screen.heightPixels * 0.05f));
 
         Uri uri = getIntent().getData();
         String title = getIntent().getStringExtra(EXTRA_TITLE);

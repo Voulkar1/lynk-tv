@@ -27,6 +27,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView web;
     private ActivityResultLauncher<Intent> player;
+    private PreviewPlayer preview;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -85,10 +86,26 @@ public class MainActivity extends AppCompatActivity {
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(frame);
+        preview = new PreviewPlayer(this, frame, web, code -> web.post(() ->
+                web.evaluateJavascript(
+                        "window.__lynkPreviewError && window.__lynkPreviewError('" + code + "')",
+                        null)));
         web.requestFocus();
 
         if (state == null) web.loadUrl(HOME);
         else web.restoreState(state);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (preview != null) preview.hide();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (preview != null) preview.release();
     }
 
     @Override
@@ -119,12 +136,23 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void play(String url, String title, long startMs) {
             runOnUiThread(() -> {
+                preview.hide();
                 Intent intent = new Intent(MainActivity.this, PlayerActivity.class);
                 intent.setData(Uri.parse(url));
                 intent.putExtra(PlayerActivity.EXTRA_TITLE, title);
                 intent.putExtra(PlayerActivity.EXTRA_START, startMs);
                 player.launch(intent);
             });
+        }
+
+        @JavascriptInterface
+        public void preview(String url, float x, float y, float width, float height, float pageWidth) {
+            runOnUiThread(() -> preview.show(url, x, y, width, height, pageWidth));
+        }
+
+        @JavascriptInterface
+        public void stopPreview() {
+            runOnUiThread(() -> preview.hide());
         }
 
         @JavascriptInterface
