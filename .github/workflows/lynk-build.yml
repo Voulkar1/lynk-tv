@@ -176,8 +176,9 @@ jobs:
               run: |
                   set -euxo pipefail
                   NDK_VERSION=26.1.10909125
-                  yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" "cmake;3.22.1" > /dev/null
+                  (yes 2>/dev/null || true) | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" "cmake;3.22.1" > /dev/null || true
                   NDK_PATH="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+                  test -d "${NDK_PATH}/toolchains"
                   cd "${RUNNER_TEMP}"
                   git clone --depth 1 --branch 1.5.1 https://github.com/androidx/media.git
                   git clone --depth 1 --branch release/6.0 https://github.com/FFmpeg/FFmpeg.git ffmpeg
