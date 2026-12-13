@@ -32,6 +32,18 @@ public class PlayerActivity extends AppCompatActivity {
     private PlayerView view;
     private boolean ended;
     private SubtitlePicker subtitles;
+    private int retries;
+
+    /** Live channels arrive without movie/episode info (subtitle search data). */
+    private boolean isLive() {
+        return getIntent().getStringExtra(EXTRA_INFO) == null || player.isCurrentMediaItemLive();
+    }
+
+    private void reconnect() {
+        player.seekToDefaultPosition();
+        player.prepare();
+        player.setPlayWhenReady(true);
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -40,23 +52,7 @@ public class PlayerActivity extends AppCompatActivity {
         // Volume buttons adjust media volume (not a fixed system stream).
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setUserAgent("LYNK TV (Android) ExoPlayer")
-                .setConnectTimeoutMs(15000)
-                .setReadTimeoutMs(20000);
-
-        player = new ExoPlayer.Builder(this,
-                    // Platform decoders first, FFmpeg (AC3, E-AC3, MP2, DTS...) when they can't.
-                    new androidx.media3.exoplayer.DefaultRenderersFactory(this)
-                            .setExtensionRendererMode(
-                                    androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
-                .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build(), true)
-                .build();
+        player = Playback.create(this);
 
         view = new PlayerView(this);
         view.setKeepContentOnPlayerReset(true);
@@ -81,26 +77,38 @@ public class PlayerActivity extends AppCompatActivity {
         Uri uri = getIntent().getData();
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         long start = getIntent().getLongExtra(EXTRA_START, 0);
-        MediaItem item = new MediaItem.Builder()
-                .setUri(uri)
-                .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build())
-                .build();
+        MediaItem item = Playback.item(uri, title);
 
         player.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int playbackState) {
-                if (playbackState == Player.STATE_ENDED) {
-                    ended = true;
-                    close();
+                if (playbackState != Player.STATE_ENDED) return;
+                // Live streams have no end: the provider closed the connection.
+                if (isLive()) {
+                    reconnect();
+                    return;
                 }
+                ended = true;
+                close();
             }
 
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
+                // Live: fell behind the window or the connection dropped -> rejoin, a few times.
+                if (isLive() && retries < 5) {
+                    retries++;
+                    reconnect();
+                    return;
+                }
                 Toast.makeText(PlayerActivity.this,
                         "No se pudo reproducir este canal (" + error.getErrorCodeName() + ")",
                         Toast.LENGTH_LONG).show();
                 close();
+            }
+
+            @Override
+            public void onIsPlayingChanged(boolean isPlaying) {
+                if (isPlaying) retries = 0;
             }
         });
 

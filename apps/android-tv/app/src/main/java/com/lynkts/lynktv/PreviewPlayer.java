@@ -43,22 +43,7 @@ final class PreviewPlayer {
     void show(String url, float x, float y, float width, float height, float pageWidth) {
         if (pageWidth <= 0 || width <= 0 || height <= 0) return;
         if (player == null) {
-            DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                    .setAllowCrossProtocolRedirects(true)
-                    .setUserAgent("LYNK TV (Android) ExoPlayer")
-                    .setConnectTimeoutMs(15000)
-                    .setReadTimeoutMs(20000);
-            player = new ExoPlayer.Builder(context,
-                    // Platform decoders first, FFmpeg (AC3, E-AC3, MP2, DTS...) when they can't.
-                    new androidx.media3.exoplayer.DefaultRenderersFactory(context)
-                            .setExtensionRendererMode(
-                                    androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
-                    .setMediaSourceFactory(new DefaultMediaSourceFactory(context).setDataSourceFactory(http))
-                    .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
-                            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
-                            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
-                            .build(), true)
-                    .build();
+            player = Playback.create(context);
             player.addListener(new Player.Listener() {
                 @Override
                 public void onPlayerError(PlaybackException error) {
@@ -82,7 +67,7 @@ final class PreviewPlayer {
         if (view.getParent() == null) frame.addView(view, box);
         else view.setLayoutParams(box);
         view.setVisibility(View.VISIBLE);
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(url)));
+        player.setMediaItem(Playback.item(Uri.parse(url), ""));
         player.setPlayWhenReady(true);
         player.prepare();
     }
