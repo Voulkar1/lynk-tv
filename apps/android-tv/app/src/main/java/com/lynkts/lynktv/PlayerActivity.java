@@ -46,7 +46,11 @@ public class PlayerActivity extends AppCompatActivity {
                 .setConnectTimeoutMs(15000)
                 .setReadTimeoutMs(20000);
 
-        player = new ExoPlayer.Builder(this)
+        player = new ExoPlayer.Builder(this,
+                    // Platform decoders first, FFmpeg (AC3, E-AC3, MP2, DTS...) when they can't.
+                    new androidx.media3.exoplayer.DefaultRenderersFactory(this)
+                            .setExtensionRendererMode(
+                                    androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
                 .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)

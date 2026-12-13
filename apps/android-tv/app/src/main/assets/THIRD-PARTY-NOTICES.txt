@@ -1,0 +1,11 @@
+LYNK TV for Android TV / Fire TV
+
+This app includes FFmpeg (https://ffmpeg.org), licensed under the GNU Lesser
+General Public License v2.1 or later, built without GPL components, as a
+dynamically linked library (libffmpegJNI.so). Source code: FFmpeg branch
+release/6.0 (https://github.com/FFmpeg/FFmpeg/tree/release/6.0), built with the
+AndroidX Media3 1.5.1 decoder_ffmpeg build script (Apache License 2.0,
+https://github.com/androidx/media). You may replace the library with your own
+build of the same interface.
+
+Based on IPTVnator by 4gray, MIT License.

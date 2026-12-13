@@ -162,6 +162,39 @@ jobs:
             - uses: gradle/actions/setup-gradle@v4
               with:
                   gradle-version: '8.11.1'
+            # Extra audio decoders (Dolby AC3/E-AC3, MP2, DTS...) for channels
+            # the Fire TV cannot decode itself: Media3's FFmpeg extension with
+            # an LGPL-only FFmpeg build (no --enable-gpl). Cached after the first run.
+            - name: Restore FFmpeg audio decoder
+              id: ffmpeg-cache
+              uses: actions/cache@v4
+              with:
+                  path: apps/android-tv/app/libs/lib-decoder-ffmpeg-release.aar
+                  key: lynk-media3-1.5.1-ffmpeg-6.0-lgpl-v1
+            - name: Build FFmpeg audio decoder (LGPL)
+              if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+              run: |
+                  set -euxo pipefail
+                  NDK_VERSION=26.1.10909125
+                  yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" "cmake;3.22.1" > /dev/null
+                  NDK_PATH="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+                  cd "${RUNNER_TEMP}"
+                  git clone --depth 1 --branch 1.5.1 https://github.com/androidx/media.git
+                  git clone --depth 1 --branch release/6.0 https://github.com/FFmpeg/FFmpeg.git ffmpeg
+                  MODULE="${RUNNER_TEMP}/media/libraries/decoder_ffmpeg/src/main"
+                  ln -s "${RUNNER_TEMP}/ffmpeg" "${MODULE}/jni/ffmpeg"
+                  cd "${MODULE}/jni"
+                  ./build_ffmpeg.sh "${MODULE}" "${NDK_PATH}" linux-x86_64 21 \
+                      ac3 eac3 mp2 mp3 dca truehd mlp aac aac_latm flac opus vorbis alac
+                  cd "${RUNNER_TEMP}/media"
+                  echo "ndk.dir=${NDK_PATH}" >> local.properties
+                  echo "sdk.dir=${ANDROID_HOME}" >> local.properties
+                  ./gradlew --no-daemon -Pandroid.ndkVersion=${NDK_VERSION} lib-decoder-ffmpeg:assembleRelease
+                  AAR=$(find libraries/decoder_ffmpeg -name '*release*.aar' | head -1)
+                  test -n "$AAR"
+                  unzip -l "$AAR" | grep -q 'libffmpegJNI.so'
+                  mkdir -p "${GITHUB_WORKSPACE}/apps/android-tv/app/libs"
+                  cp "$AAR" "${GITHUB_WORKSPACE}/apps/android-tv/app/libs/lib-decoder-ffmpeg-release.aar"
             # The signing key lives in two repository secrets
             # (LYNK_KEYSTORE_BASE64, LYNK_KEYSTORE_PASSWORD). Without them the
             # build uses a throw-away test key: fine for testing, but a later

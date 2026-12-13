@@ -48,7 +48,11 @@ final class PreviewPlayer {
                     .setUserAgent("LYNK TV (Android) ExoPlayer")
                     .setConnectTimeoutMs(15000)
                     .setReadTimeoutMs(20000);
-            player = new ExoPlayer.Builder(context)
+            player = new ExoPlayer.Builder(context,
+                    // Platform decoders first, FFmpeg (AC3, E-AC3, MP2, DTS...) when they can't.
+                    new androidx.media3.exoplayer.DefaultRenderersFactory(context)
+                            .setExtensionRendererMode(
+                                    androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
                     .setMediaSourceFactory(new DefaultMediaSourceFactory(context).setDataSourceFactory(http))
                     .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
                             .setUsage(androidx.media3.common.C.USAGE_MEDIA)

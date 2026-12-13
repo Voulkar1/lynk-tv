@@ -43,6 +43,9 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer-hls:$media3"
     implementation "androidx.media3:media3-ui:$media3"
     implementation "androidx.media3:media3-datasource:$media3"
+    // FFmpeg audio decoder (LGPL build, see .github/workflows/lynk-build.yml).
+    implementation "androidx.media3:media3-decoder:$media3"
+    implementation fileTree(dir: 'libs', include: ['*.aar'])
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'androidx.appcompat:appcompat:1.7.0'
 }
